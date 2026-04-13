@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk, scrolledtext, messagebox
 import os
 import json
+import re
 from typing import Dict, List, Optional
 
 # ============================================================================
@@ -85,17 +86,24 @@ def load_skills(project_path: str) -> List[Dict]:
                     try:
                         with open(skill_file, 'r', encoding='utf-8') as f:
                             content = f.read()
-                            # Extract description from first lines
+                        
+                        # Try to extract description from YAML frontmatter first
+                        match = re.search(r'^---\s*\n.*?description:\s*(.+?)\s*\n', content, re.MULTILINE | re.DOTALL)
+                        if match:
+                            description = match.group(1).strip()[:100]
+                        else:
+                            # Extract from first meaningful line (heading or content)
                             lines = content.split('\n')
                             for line in lines:
-                                if line.strip() and not line.startswith('#'):
-                                    description = line.strip()[:100]
-                                    break
                                 if line.startswith('# '):
                                     description = line[2:].strip()[:100]
                                     break
-                    except:
-                        pass
+                                elif line.strip() and not line.startswith('---'):
+                                    description = line.strip()[:100]
+                                    break
+                    except OSError as e:
+                        # Log but don't fail - some skill files may be inaccessible
+                        print(f"Warning: Could not read {skill_file}: {e}")
                 
                 # Determine category
                 category = "General"
@@ -168,8 +176,8 @@ def load_commands(project_path: str) -> List[Dict]:
                             if line.startswith('# '):
                                 description = line[2:].strip()
                                 break
-                except:
-                    pass
+                except OSError as e:
+                    print(f"Warning: Could not read {item}: {e}")
                 
                 commands.append({
                     'name': cmd_name,
@@ -500,7 +508,7 @@ Use the /{agent['name']} command or invoke via agent delegation."""
         self.skill_tree.heading('#0', text='#')
         self.skill_tree.heading('name', text='Skill Name')
         self.skill_tree.heading('category', text='Category')
-        self.skill_tree.heading('description', text='Description')
+        self.skill_tree.heading('description', text='What It Does')
         
         self.skill_tree.column('#0', width=40)
         self.skill_tree.column('name', width=180)
@@ -517,7 +525,7 @@ Use the /{agent['name']} command or invoke via agent delegation."""
         details_frame = ttk.Frame(paned)
         paned.add(details_frame, weight=1)
         
-        ttk.Label(details_frame, text="Description", font=('Arial', 11, 'bold')).pack(anchor=tk.W, pady=5)
+        ttk.Label(details_frame, text="What It Does", font=('Arial', 11, 'bold')).pack(anchor=tk.W, pady=5)
         
         self.skill_details = scrolledtext.ScrolledText(details_frame, wrap=tk.WORD, height=15)
         self.skill_details.pack(fill=tk.BOTH, expand=True)
@@ -572,7 +580,7 @@ Use the /{agent['name']} command or invoke via agent delegation."""
 
 Category: {skill['category']}
 
-Description: {skill['description']}
+What It Does: {skill['description']}
 
 Path: {skill['path']}
 
@@ -607,7 +615,7 @@ Usage: This skill is automatically activated when working with related technolog
         self.command_tree = ttk.Treeview(list_frame, columns=columns, show='tree headings')
         self.command_tree.heading('#0', text='#')
         self.command_tree.heading('name', text='Command')
-        self.command_tree.heading('description', text='Description')
+        self.command_tree.heading('description', text='What It Does')
         
         self.command_tree.column('#0', width=40)
         self.command_tree.column('name', width=150)
